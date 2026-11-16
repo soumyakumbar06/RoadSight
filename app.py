@@ -8,7 +8,7 @@ import cv2
 import streamlit as st
 
 from src.road_damage.config import CLASS_DESCRIPTIONS, CLASS_NAMES, load_config
-from src.road_damage.inference import ModelUnavailableError, load_model, predict
+from src.road_damage.inference import ModelClassMismatchError, ModelUnavailableError, load_model, predict
 from src.road_damage.preprocessing import InvalidImageError, bgr_to_rgb, load_image, resize_for_preview
 from src.road_damage.visualization import draw_detections, summarize_detections
 
@@ -36,35 +36,38 @@ if page == "Detect damage":
     weights = st.text_input("Trained checkpoint path", value="models/best.pt", help="Use a checkpoint fine-tuned on the four RDD2022 classes.")
     confidence = st.slider("Confidence threshold", 0.05, 0.95, float(CONFIG["model"]["confidence_threshold"]), 0.05)
     uploaded = st.file_uploader("Choose JPG, JPEG, PNG or BMP", type=["jpg", "jpeg", "png", "bmp"])
+    detect = st.button("Detect Damage", type="primary", disabled=uploaded is None, use_container_width=True)
     if uploaded:
         try:
             image = resize_for_preview(load_image(uploaded.getvalue()))
             left, right = st.columns(2)
             with left:
                 st.image(bgr_to_rgb(image), caption="Original image", use_container_width=True)
-            try:
-                model = load_model(ROOT / weights)
-                detections = predict(model, image, confidence=confidence, iou=float(CONFIG["model"]["iou_threshold"]))
-                annotated = draw_detections(image, detections)
-                summary = summarize_detections(detections)
+            if detect:
+                try:
+                    model = load_model(Path(weights) if Path(weights).is_absolute() else ROOT / weights)
+                    detections = predict(model, image, confidence=confidence, iou=float(CONFIG["model"]["iou_threshold"]))
+                    annotated = draw_detections(image, detections)
+                    summary = summarize_detections(detections)
+                    with right:
+                        st.image(bgr_to_rgb(annotated), caption="Detected damage", use_container_width=True)
+                    st.subheader("Detection results")
+                    st.metric("Total detections", summary["total"])
+                    cols = st.columns(4)
+                    for column, name in zip(cols, CLASS_NAMES.values()):
+                        column.metric(name, summary["counts"][name])
+                    if detections:
+                        st.dataframe([{"Class": d["class_name"], "Description": CLASS_DESCRIPTIONS.get(d["class_name"], ""), "Confidence": f"{d['confidence']:.1%}"} for d in detections], use_container_width=True, hide_index=True)
+                    else:
+                        st.info("No damage was detected above the selected confidence threshold.")
+                    success, encoded = cv2.imencode(".jpg", annotated)
+                    if success:
+                        st.download_button("Download annotated image", encoded.tobytes(), "road_damage_detection.jpg", "image/jpeg")
+                except (ModelUnavailableError, ModelClassMismatchError) as exc:
+                    st.error(str(exc))
+            else:
                 with right:
-                    st.image(bgr_to_rgb(annotated), caption="Detected damage", use_container_width=True)
-                st.subheader("Detection results")
-                st.metric("Total detections", summary["total"])
-                cols = st.columns(4)
-                for column, name in zip(cols, CLASS_NAMES.values()):
-                    column.metric(name, summary["counts"][name])
-                if detections:
-                    st.dataframe([{"Class": d["class_name"], "Description": CLASS_DESCRIPTIONS.get(d["class_name"], ""), "Confidence": f"{d['confidence']:.1%}"} for d in detections], use_container_width=True, hide_index=True)
-                else:
-                    st.info("No damage was detected above the selected confidence threshold.")
-                success, encoded = cv2.imencode(".jpg", annotated)
-                if success:
-                    st.download_button("Download annotated image", encoded.tobytes(), "road_damage_detection.jpg", "image/jpeg")
-            except ModelUnavailableError as exc:
-                with right:
-                    st.info("Inference is ready once a trained checkpoint is available.")
-                st.warning(str(exc))
+                    st.info("Click Detect Damage to run the trained model on this image.")
         except InvalidImageError as exc:
             st.error(str(exc))
 else:

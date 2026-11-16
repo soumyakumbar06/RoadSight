@@ -19,9 +19,9 @@ The repository contains the complete preparation, validation, training, evaluati
 
 ## Dataset
 
-Use the Road Damage Dataset 2022 (RDD2022), prioritizing its India subset and retaining D00, D10, D20 and D40. Obtain it from the dataset authors’ official release or an institutionally approved mirror, then review the accompanying license/terms before use. Do not use an unverified mirror or commit the images to Git.
+Use the Road Damage Dataset 2022 (RDD2022), prioritizing its India subset and retaining D00, D10, D20 and D40. The official CRDDC data page is https://crddc2022.sekilab.global/data/ and the authors’ repository is https://github.com/sekilab/RoadDamageDetector. The dataset paper describes 47,420 images across six countries, including India. Source materials indicate CC BY-SA 4.0; verify the current terms on the official host and preserve attribution. Do not use an unverified mirror or commit images to Git.
 
-Place the prepared YOLO dataset at `data/rdd2022/` with `images/train`, `images/val`, `images/test`, matching `labels/...` folders, and a `data.yaml` with `names: [D00, D10, D20, D40]`. If your download uses JSON annotations, adapt `src/road_damage/annotations.py` or convert them with a dataset-specific script after checking the annotation schema; the validator refuses malformed labels.
+The preparation script accepts an extracted source directory containing image files and matching YOLO `.txt` or Pascal VOC `.xml` annotations. It filters India filenames, makes deterministic image-level splits, converts VOC boxes when present, writes `data.yaml`, and refuses missing or malformed annotations. JSON annotations require an explicit schema adapter; they are never guessed.
 
 ## Installation
 
@@ -39,12 +39,13 @@ If PyTorch installation fails, install the appropriate CPU/CUDA build from the o
 ## Dataset validation and training
 
 ```powershell
-python scripts/prepare_dataset.py data/rdd2022
-python scripts/train.py --data data/rdd2022/data.yaml --weights yolov8n.pt --epochs 50 --batch 8 --imgsz 640 --device auto
-python scripts/evaluate.py outputs/training/road-damage-yolov8n/weights/best.pt --data data/rdd2022/data.yaml --split test
+python scripts/prepare_dataset.py --source C:\path\to\RDD2022\India --output data/rdd2022 --country India
+python scripts/prepare_dataset.py --source C:\path\to\RDD2022\India --output data/rdd2022 --country India --seed 42
+python scripts/train.py --data data/rdd2022/data.yaml --weights yolov8n.pt --epochs 50 --batch 8 --imgsz 640 --device auto --output models/best.pt
+python scripts/evaluate.py models/best.pt --data data/rdd2022/data.yaml --split test
 ```
 
-The training script stops before training if image/label validation fails. Ultralytics may download the starting `yolov8n.pt` checkpoint; review that behavior and keep the resulting weights out of Git unless using Git LFS.
+The training script stops before training if image/label validation fails, fine-tunes a lightweight YOLO model, and copies the measured best checkpoint to `models/best.pt`. Use `--resume` with the run checkpoint when an interrupted run must continue. Ultralytics may download the starting `yolov8n.pt` checkpoint; review that behavior and keep the resulting weights out of Git unless using Git LFS.
 
 ## Run the application
 
@@ -52,7 +53,7 @@ The training script stops before training if image/label validation fails. Ultra
 streamlit run app.py
 ```
 
-In the app, provide the path to a fine-tuned checkpoint, upload a supported image, adjust the threshold, inspect detections, and download the annotated result. Missing checkpoints and empty detections are handled as normal UI states.
+In the app, leave the checkpoint path as `models/best.pt`, upload a supported image, click **Detect Damage**, inspect detections, and download the annotated result. The app verifies that the checkpoint contains exactly D00, D10, D20 and D40. Missing checkpoints, class mismatches and empty detections are reported explicitly; no result is generated without a real checkpoint.
 
 ## Tests
 

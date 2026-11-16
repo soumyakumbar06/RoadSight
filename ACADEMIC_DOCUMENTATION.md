@@ -60,6 +60,6 @@ Future work may add video inference, temporal tracking, active-learning review, 
 ## References
 
 1. Maeda et al., “Road Damage Detection and Classification Using Deep Neural Networks with Smartphone Images,” Computer-Aided Civil and Infrastructure Engineering, 2018.
-2. Arya et al., “RDD2022: A Multi-national Image Dataset for Automatic Road Damage Detection,” 2022.
+2. Arya et al., “RDD2022: A Multi-national Image Dataset for Automatic Road Damage Detection,” Geoscience Data Journal, 2022, doi:10.1002/gdj3.260.
 3. Ultralytics, YOLO documentation, https://docs.ultralytics.com/
 4. PyTorch documentation, https://pytorch.org/docs/

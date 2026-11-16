@@ -17,7 +17,9 @@ def main() -> int:
     model = YOLO(args.weights)
     metrics = model.val(data=args.data, split=args.split, project="outputs/evaluation", name="road-damage-eval", plots=True)
     box = metrics.box
-    report = {"precision": float(box.mp), "recall": float(box.mr), "map50": float(box.map50), "map50_95": float(box.map), "split": args.split}
+    precision, recall = float(box.mp), float(box.mr)
+    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+    report = {"precision": precision, "recall": recall, "f1": f1, "map50": float(box.map50), "map50_95": float(box.map), "split": args.split}
     output = Path("outputs/metrics.json")
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, indent=2), encoding="utf-8")

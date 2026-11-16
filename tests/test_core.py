@@ -7,6 +7,7 @@ import pytest
 from src.road_damage.annotations import clamp_box, to_yolo_line
 from src.road_damage.dataset import label_path_for_image, split_image_paths, validate_yolo_dataset
 from src.road_damage.preprocessing import InvalidImageError, load_image
+from src.road_damage.inference import ModelClassMismatchError, ModelUnavailableError, load_model, predict, validate_model_classes
 from src.road_damage.visualization import draw_detections, summarize_detections
 
 
@@ -24,6 +25,42 @@ def test_empty_detection_visualization():
     image = np.zeros((80, 120, 3), dtype=np.uint8)
     assert draw_detections(image, []).shape == image.shape
     assert summarize_detections([])["total"] == 0
+
+
+def test_checkpoint_class_validation():
+    class GoodModel:
+        names = {0: "D00", 1: "D10", 2: "D20", 3: "D40"}
+
+    class BadModel:
+        names = {0: "person"}
+
+    validate_model_classes(GoodModel())
+    with pytest.raises(ModelClassMismatchError):
+        validate_model_classes(BadModel())
+
+
+def test_missing_checkpoint_is_explicit():
+    with pytest.raises(ModelUnavailableError, match="Model checkpoint not found"):
+        load_model("models/does-not-exist.pt")
+
+
+def test_inference_returns_boxes_and_supports_no_detections():
+    class EmptyBoxes:
+        xyxy = []
+        cls = []
+        conf = []
+
+    class Result:
+        names = {0: "D00", 1: "D10", 2: "D20", 3: "D40"}
+        boxes = EmptyBoxes()
+
+    class Model:
+        names = Result.names
+
+        def predict(self, **kwargs):
+            return [Result()]
+
+    assert predict(Model(), np.zeros((20, 20, 3), dtype=np.uint8)) == []
 
 
 def test_split_is_deterministic_and_disjoint(tmp_path: Path):
