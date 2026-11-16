@@ -1,0 +1,30 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+env/
+.env
+.streamlit/secrets.toml
+
+# Local data and generated artifacts
+data/raw/
+data/interim/
+data/processed/
+data/rdd2022/
+models/*.pt
+models/*.onnx
+outputs/*
+!outputs/.gitkeep
+*.log
+
+# Notebooks and OS/editor files
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db
+.vscode/*.code-snippets

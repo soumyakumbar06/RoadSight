@@ -1,0 +1,32 @@
+project:
+  name: AI-Based Road Damage Detection
+  seed: 42
+  image_extensions: [".jpg", ".jpeg", ".png", ".bmp"]
+
+classes:
+  0: D00
+  1: D10
+  2: D20
+  3: D40
+
+dataset:
+  root: data/rdd2022
+  source_name: RDD2022
+  country: India
+  train_fraction: 0.70
+  val_fraction: 0.15
+  test_fraction: 0.15
+
+model:
+  architecture: yolov8n.pt
+  image_size: 640
+  confidence_threshold: 0.25
+  iou_threshold: 0.45
+
+training:
+  epochs: 50
+  batch: 8
+  workers: 2
+  device: auto
+  project: outputs/training
+  run_name: road-damage-yolov8n

@@ -1,0 +1,29 @@
+"""Evaluate a trained checkpoint on the held-out YOLO test split."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("weights")
+    parser.add_argument("--data", default="data/rdd2022/data.yaml")
+    parser.add_argument("--split", default="test", choices=["val", "test"])
+    args = parser.parse_args()
+    from ultralytics import YOLO
+    model = YOLO(args.weights)
+    metrics = model.val(data=args.data, split=args.split, project="outputs/evaluation", name="road-damage-eval", plots=True)
+    box = metrics.box
+    report = {"precision": float(box.mp), "recall": float(box.mr), "map50": float(box.map50), "map50_95": float(box.map), "split": args.split}
+    output = Path("outputs/metrics.json")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    print(json.dumps(report, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,16 @@
+# Tested baseline: Python 3.12, CPU. Python 3.14 support depends on upstream
+# PyTorch wheels and should be verified before installation.
+numpy>=1.26,<3
+opencv-python-headless>=4.9,<5
+Pillow>=10.0,<13
+PyYAML>=6.0,<7
+matplotlib>=3.8,<4
+scikit-learn>=1.4,<2
+streamlit>=1.40,<2
+ultralytics>=8.3,<9
+pytest>=8,<10
+
+# Install a matching PyTorch build for your platform from https://pytorch.org/
+# before installing this file if pip cannot resolve it automatically.
+torch>=2.2,<3
+torchvision>=0.17,<1
