@@ -14,6 +14,7 @@ from src.road_damage.visualization import draw_detections, summarize_detections
 
 ROOT = Path(__file__).parent
 CONFIG = load_config(ROOT / "config.yaml")
+DEFAULT_WEIGHTS = ROOT / "models" / "best.pt"
 
 st.set_page_config(page_title="Road Damage Detection", page_icon="🛣️", layout="wide")
 st.markdown("""
@@ -65,6 +66,11 @@ if page == "Detect damage":
                         st.download_button("Download annotated image", encoded.tobytes(), "road_damage_detection.jpg", "image/jpeg")
                 except (ModelUnavailableError, ModelClassMismatchError) as exc:
                     st.error(str(exc))
+                    if isinstance(exc, ModelUnavailableError) and not DEFAULT_WEIGHTS.exists():
+                        st.info("No trained road-damage checkpoint is present yet. Prepare RDD2022 India and train the model before running inference.")
+                        st.markdown("Official dataset source: [CRDDC/RDD2022](https://crddc2022.sekilab.global/data/)")
+                        st.code("""python scripts/prepare_dataset.py --source C:\\path\\to\\RDD2022_India --output data\\rdd2022 --country India
+python scripts/train.py --data data\\rdd2022\\data.yaml --weights yolov8n.pt --epochs 50 --batch 8 --imgsz 640 --device auto --output models\\best.pt""", language="powershell")
             else:
                 with right:
                     st.info("Click Detect Damage to run the trained model on this image.")
