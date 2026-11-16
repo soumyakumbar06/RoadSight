@@ -8,11 +8,16 @@ from __future__ import annotations
 
 import argparse
 import shutil
+import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import cv2
 import yaml
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.road_damage.annotations import clamp_box, to_yolo_line
 from src.road_damage.config import CLASS_NAMES
@@ -75,6 +80,10 @@ def main() -> int:
     parser.add_argument("--val", type=float, default=0.15)
     args = parser.parse_args()
     source, output = Path(args.source), Path(args.output)
+    if not source.is_absolute():
+        source = PROJECT_ROOT / source
+    if not output.is_absolute():
+        output = PROJECT_ROOT / output
     if not source.exists():
         raise SystemExit(f"Source directory does not exist: {source}")
     images = sorted(path for path in source.rglob("*") if path.suffix.lower() in IMAGE_EXTENSIONS and (not args.country or args.country.lower() in path.name.lower()))
