@@ -1,95 +1,113 @@
-# AI-Based Road Damage Detection Using YOLO
+# Road Damage Detection and Analysis Using Computer Vision
 
-This project is a modular computer-vision application for detecting four road-damage categories in road images:
+An offline Streamlit road-inspection application built with classical computer vision. It flags **crack-like** and **pothole-like candidate regions** in road images, measures their image properties, estimates heuristic severity, and produces local reports.
 
-| Code | Category |
-| --- | --- |
-| D00 | Longitudinal cracks |
-| D10 | Transverse cracks |
-| D20 | Alligator cracks |
-| D40 | Potholes |
+This project does **not** use YOLO, pretrained weights, a dataset, a GPU, or a trained classifier. Results are screening candidates and must be verified by a human inspector.
 
-## Status and truthful limitations
+## Features
 
-The repository contains the complete preparation, validation, training, evaluation, inference and Streamlit workflows. It does **not** bundle RDD2022 images or a trained checkpoint. Predictions and metrics are shown only after the user supplies a legitimate dataset and trains a model; no results are fabricated.
-
-## Architecture
-
-`app.py` is the presentation layer. Reusable code lives under `src/road_damage/`: preprocessing validates images, annotations converts labels, dataset validates YOLO data, inference wraps Ultralytics, and visualization draws and summarizes detections. `scripts/` contains explicit preparation, training and evaluation entry points.
-
-## Dataset
-
-Use the Road Damage Dataset 2022 (RDD2022), prioritizing its India subset and retaining D00, D10, D20 and D40. The official CRDDC data page is https://crddc2022.sekilab.global/data/ and the authors’ repository is https://github.com/sekilab/RoadDamageDetector. The dataset paper describes 47,420 images across six countries, including India. Source materials indicate CC BY-SA 4.0; verify the current terms on the official host and preserve attribution. Do not use an unverified mirror or commit images to Git.
-
-The preparation script accepts an extracted source directory containing image files and matching YOLO `.txt` or Pascal VOC `.xml` annotations. It filters India filenames, makes deterministic image-level splits, converts VOC boxes when present, writes `data.yaml`, and refuses missing or malformed annotations. JSON annotations require an explicit schema adapter; they are never guessed.
+- Single-image analysis for JPG, JPEG, PNG and BMP.
+- Denoising, grayscale conversion, CLAHE contrast enhancement and edge maps.
+- Crack-like segmentation using Canny, adaptive thresholding, morphology, contours and elongation.
+- Pothole-like segmentation using black-hat local contrast, morphology and irregular-shape analysis.
+- Candidate boxes, area, aspect ratio, elongation, solidity, contrast and transparent severity scores.
+- Approximate contour perimeter, crack length/width in pixels and damage-evidence heatmaps.
+- Batch processing with charts and CSV export.
+- Processing laboratory for every intermediate image stage.
+- SQLite inspection history with unique IDs, road/location details, search and deletion.
+- PDF and CSV reports containing annotated, heatmap and segmentation visuals.
+- Advanced Computer Vision workspace with crack skeletons, LBP/GLCM texture, multi-scale pyramids, RGB/HSV/LAB inspection and configurable morphology.
+- Explicit no-detection handling and invalid-file errors.
 
 ## Installation
 
-Recommended: Python 3.10–3.12 in a virtual environment. Python 3.14 is installed on the development machine, but PyTorch wheel support must be confirmed for the target platform.
+PowerShell from the project root:
 
 ```powershell
-py -3.12 -m venv .venv
+cd C:\Users\Soumya\OneDrive\Desktop\cv_project
+py -3.14 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-If PyTorch installation fails, install the appropriate CPU/CUDA build from the official PyTorch selector, then rerun the requirements installation.
-
-## Dataset validation and training
-
-```powershell
-python scripts/prepare_dataset.py --source C:\path\to\RDD2022\India --output data/rdd2022 --country India
-python scripts/prepare_dataset.py --source C:\path\to\RDD2022\India --output data/rdd2022 --country India --seed 42
-python scripts/train.py --data data/rdd2022/data.yaml --weights yolov8n.pt --epochs 50 --batch 8 --imgsz 640 --device auto --output models/best.pt
-python scripts/evaluate.py models/best.pt --data data/rdd2022/data.yaml --split test
-```
-
-The training script stops before training if image/label validation fails, fine-tunes a lightweight YOLO model, and copies the measured best checkpoint to `models/best.pt`. Use `--resume` with the run checkpoint when an interrupted run must continue. Ultralytics may download the starting `yolov8n.pt` checkpoint; review that behavior and keep the resulting weights out of Git unless using Git LFS.
+If `.venv` already exists, reuse it and run only the last two commands. No external download is needed after package installation.
 
 ## Run the application
 
 ```powershell
+cd C:\Users\Soumya\OneDrive\Desktop\cv_project
+.\.venv\Scripts\Activate.ps1
 streamlit run app.py
 ```
 
-In the app, leave the checkpoint path as `models/best.pt`, upload a supported image, click **Detect Damage**, inspect detections, and download the annotated result. The app verifies that the checkpoint contains exactly D00, D10, D20 and D40. Missing checkpoints, class mismatches and empty detections are reported explicitly; no result is generated without a real checkpoint.
+Open the local URL printed by Streamlit, normally `http://localhost:8501`.
 
-## Tests
+## Test and compile
 
 ```powershell
-pytest -q
+python -m compileall app.py src tests
+python -m pytest -q
 ```
 
-## Structure
+Tests use synthetic images only to validate algorithm mechanics. They are not accuracy measurements.
+
+## Architecture
 
 ```text
-app.py
-config.yaml
-requirements.txt
-src/road_damage/       reusable application modules
-scripts/                dataset, training and evaluation commands
-tests/                  automated unit tests
-data/                   local dataset location, ignored by Git
-models/                 local checkpoints, ignored by Git
-outputs/                metrics, plots and training runs
+app.py                              Streamlit navigation and presentation
+src/road_damage/cv_engine.py       preprocessing, masks, contours, measurements
+src/road_damage/advanced_cv.py     skeletons, texture, pyramids, colour spaces, morphology
+src/road_damage/preprocessing.py   safe OpenCV image loading and colour conversion
+src/road_damage/reporting.py       CSV and ReportLab PDF exports
+src/road_damage/history.py         SQLite persistence
+src/road_damage/visualization.py   reusable drawing helpers from the original project
+tests/                              unit and integration-style tests
+database/                           local SQLite file, ignored by Git
+outputs/                            generated outputs, ignored by Git
 ```
 
-## Evaluation
+## Methodology
 
-`evaluate.py` uses the held-out test split and records precision, recall, mAP@0.5 and mAP@0.5:0.95 in `outputs/metrics.json`. Ultralytics writes confusion matrices, PR curves and validation plots under `outputs/evaluation/`. Precision is the fraction of predicted boxes that are correct; recall is the fraction of true objects found; F1 is the harmonic mean of precision and recall; mAP summarizes precision-recall performance across classes and IoU thresholds.
+1. Validate and decode the image with OpenCV.
+2. Resize only oversized images while preserving aspect ratio.
+3. Apply median/Gaussian denoising and CLAHE enhancement.
+4. Build crack-like evidence from Canny edges and adaptive thresholding.
+5. Build pothole-like evidence from black-hat local contrast and morphology.
+6. Extract connected contours and reject regions that do not meet configurable geometric constraints.
+7. Measure area, area ratio, aspect ratio, elongation, solidity and local contrast.
+8. Draw candidate boxes and calculate an explainable heuristic severity score.
 
-## Academic documentation
+### Advanced techniques
 
-See [ACADEMIC_DOCUMENTATION.md](ACADEMIC_DOCUMENTATION.md) for a report-ready abstract, methodology, architecture, implementation, results template and references. The results section is deliberately marked for measured values from the user’s run.
+- **Skeletonization:** `skimage.morphology.skeletonize` reduces the binary crack mask to a one-pixel topology. Skeleton pixel count approximates length; OpenCV distance-transform radii estimate average and maximum width. Eight-neighbour counts identify endpoints and branching pixels.
+- **Texture:** uniform Local Binary Patterns compare local neighborhoods and produce a normalized histogram. Quantized gray-level co-occurrence matrices at multiple directions provide contrast, dissimilarity, homogeneity, energy and correlation. The selected region is compared with a surrounding ring.
+- **Multi-scale:** the image pyramid runs candidate extraction at several resolutions. Candidate boxes are mapped using the inverse scale factor and merged by same-type intersection-over-union, preserving original-image coordinates.
+- **Colour spaces:** RGB, HSV and LAB channels are displayed and thresholded independently. HSV separates value from saturation; LAB separates lightness from chromatic axes. These are inspection aids because illumination and stains can change color.
+- **Morphology:** configurable erosion, dilation, opening and closing operate on the crack segmentation mask. Small kernels are recommended to avoid removing genuine thin cracks; the before/after foreground-pixel count is shown.
 
-## Deployment and GitHub
+The **Advanced Computer Vision** page exposes each technique independently and also runs a combined summary. Every output is an image-derived measurement; none is a confidence score or physical measurement without calibration.
 
-For deployment, install the same requirements, provide the checkpoint through a private artifact store or Git LFS, and run `streamlit run app.py`. Never commit private data, secrets, raw images or large checkpoints. Initialize Git with `git init`, review `git status`, commit source/documentation, and publish using the GitHub provider’s normal remote setup.
+Severity is an image-based prioritization aid, not a safety rating. Shadows, stains, lane markings, compression, lighting and camera angle may create false positives or missed candidates.
 
-## References
+## Reports and history
 
-- Maeda et al., “Road Damage Detection and Classification Using Deep Neural Networks with Smartphone Images,” Computer-Aided Civil and Infrastructure Engineering, 2018.
-- Arya et al., “RDD2022: A Multi-national Image Dataset for Automatic Road Damage Detection,” 2022.
-- Ultralytics YOLO documentation: https://docs.ultralytics.com/
-- PyTorch documentation: https://pytorch.org/docs/
+Run an image or batch analysis, then use **Reports** to download PDF/CSV files. Each completed analysis is stored in `database/analysis_history.db` with a unique inspection ID and optional road/location/notes fields. The database is local and is excluded from Git. Use **History** to search, inspect or delete records.
+
+## Dataset and model policy
+
+The application intentionally does not download or require RDD2022, pretrained weights or model checkpoints. The former YOLO scripts remain in the repository for historical reference, but they are not imported by the application and are not required for local operation.
+
+## Limitations and future work
+
+This system has no labelled test set and therefore reports no fabricated precision, recall, F1 or mAP. Future work could add a human-reviewed annotation workflow, calibration against a labelled local dataset, perspective-aware road-region masking, temporal tracking and a separately licensed trained detector.
+
+## Academic references
+
+- OpenCV documentation: https://docs.opencv.org/
+- NumPy documentation: https://numpy.org/doc/
+- Streamlit documentation: https://docs.streamlit.io/
+- Canny, J. (1986), “A Computational Approach to Edge Detection,” IEEE TPAMI.
+- Zuiderveld, K. (1994), “Contrast Limited Adaptive Histogram Equalization,” Graphics Gems IV.
+
+See [ACADEMIC_DOCUMENTATION.md](./ACADEMIC_DOCUMENTATION.md) for the project report.

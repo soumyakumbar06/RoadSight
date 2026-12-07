@@ -1,65 +1,56 @@
-# AI-Based Road Damage Detection Using Deep Learning and YOLO
+# Academic Project Report
 
 ## Abstract
 
-This project implements an object-detection workflow for identifying longitudinal cracks, transverse cracks, alligator cracks and potholes in road images. The system prepares road-damage annotations, fine-tunes a lightweight YOLO model, evaluates it on a held-out split and exposes inference through a Streamlit interface. Experimental metrics are intentionally not included until a real RDD2022-derived training run is completed.
+This project presents a local road-surface inspection application based on classical computer vision. The system highlights crack-like and pothole-like regions in images, reports measurable region properties, estimates heuristic severity, and exports inspection reports. The design deliberately distinguishes image-derived candidates from verified road-damage classifications because no trained model or labelled accuracy study is used.
 
 ## Introduction and problem statement
 
-Road-surface inspection is often manual, slow and difficult to scale. A computer-vision system can assist inspectors by locating visible damage and presenting a confidence score for each candidate region. The problem is challenging because road texture, lighting, perspective, weather and damage size vary significantly.
+Road inspections are often manual, slow and inconsistent. A lightweight screening tool can help prioritize images for human review. The challenge is that shadows, stains, lane markings and perspective can resemble damage. The proposed application therefore provides transparent intermediate masks and measurements instead of presenting uncertain image evidence as an AI diagnosis.
 
 ## Objectives
 
-1. Prepare a leakage-safe RDD2022 subset for object detection.
-2. Fine-tune a lightweight YOLO model on four specified categories.
-3. Measure precision, recall, F1, mAP@0.5 and mAP@0.5:0.95 on held-out data.
-4. Deliver a robust image-upload application with downloadable visualizations.
+1. Build an offline, reproducible road-image analysis workflow.
+2. Detect crack-like and pothole-like candidate regions with OpenCV.
+3. Expose intermediate processing stages for education and debugging.
+4. Support single-image and batch analysis, advanced computer vision, processing-lab, reports and local history workflows.
+5. Add skeleton topology, texture, multi-scale, color-space and morphological inspection.
+6. Document limitations without fabricating model metrics.
 
 ## Literature survey
 
-Prior road-damage research has shown that smartphone imagery and deep object detectors can support scalable pavement inspection. The RDD2022 work extended geographic diversity and provided a common benchmark for road-damage detection. Modern YOLO detectors provide a practical latency/accuracy tradeoff for an interactive application. The claims and references should be expanded with the student’s institutionally required sources after reviewing the primary papers.
+The implementation uses established image-processing ideas: Canny edge detection for gradients, adaptive thresholding for uneven illumination, CLAHE for local contrast enhancement, morphological operators for shape cleanup, connected components/contours for region extraction, and geometric descriptors for candidate filtering. Advanced analysis adds morphological skeletonization, Local Binary Patterns, gray-level co-occurrence matrices, image pyramids, RGB/HSV/LAB channel analysis and configurable refinement. The project references Canny (1986), Zuiderveld (1994), scikit-image and the official OpenCV documentation. A trained-detector literature benchmark is intentionally outside this implementation's scope.
 
 ## Methodology
 
-The pipeline validates image decoding and YOLO labels, preserves image detail during preview resizing, splits unique images deterministically, and fine-tunes a lightweight pretrained YOLO architecture. Augmentation is delegated to the training framework so that it remains consistent with the model configuration. Inference applies configurable confidence and IoU thresholds, then renders boxes and labels.
+Images are validated and decoded with OpenCV, resized only when oversized, converted to grayscale, denoised and enhanced with CLAHE. Crack evidence combines Canny edges with adaptive Gaussian thresholding, followed by closing/opening operations. Pothole evidence uses a large elliptical black-hat transform to reveal dark local regions, followed by thresholding and morphology. Contours are filtered using minimum area, aspect ratio and elongation for crack-like regions and area/aspect constraints for pothole-like regions. Each region receives area, ratio, elongation, solidity, contrast, perimeter and pixel length/width estimates.
+
+The advanced workflow skeletonizes the crack mask and uses distance-transform radii for width estimates; it counts endpoints and branch pixels from an eight-neighbourhood. LBP histograms and directional GLCM properties compare an ROI with surrounding texture. Pyramid detections are mapped back to the original canvas and overlap-merged. Color-space channels are independently thresholded. Erosion, dilation, opening and closing are applied with user-selected elliptical kernels. These analyses are complementary evidence streams and are not forced into one universal mask.
 
 ## System architecture
 
-```text
-RDD2022 subset -> validation/conversion -> train/val/test YOLO folders
-                                      -> YOLO fine-tuning -> best.pt
-road image -> OpenCV validation -> YOLO inference -> boxes/confidence -> Streamlit UI
-```
+The Streamlit presentation layer calls `cv_engine.py` and `advanced_cv.py`; reporting and SQLite history are separate modules. All image analysis uses the same engine, so single-image and batch results are consistent. The Advanced Computer Vision page exposes five independent subsections plus a combined summary. The processing laboratory exposes the original image, grayscale, enhanced image, edges, threshold, masks and final annotation.
 
 ## Implementation
 
-The `src/road_damage` package isolates configuration, preprocessing, annotations, dataset checks, inference and visualization. Training and evaluation are command-line scripts. The Streamlit application handles unsupported images, missing checkpoints, inference failures and empty results without crashing.
+The project uses Python, OpenCV, NumPy, scikit-image, Pandas, Plotly, ReportLab, SQLite and Streamlit. The application has no network requirement after dependencies are installed. The main modules and their responsibilities are documented in the README.
 
 ## Results and discussion
 
-Run `python scripts/evaluate.py ... --split test` and copy the generated values from `outputs/metrics.json` into this section. Include the generated confusion matrix, PR curves, loss plots and representative test images. Do not replace this section with estimates or metrics from a different dataset.
-
-Suggested table:
-
-| Metric | Held-out test result |
-| --- | ---: |
-| Precision | measured value |
-| Recall | measured value |
-| F1-score | calculate from measured precision and recall |
-| mAP@0.5 | measured value |
-| mAP@0.5:0.95 | measured value |
+The application produces candidate bounding boxes, segmentation masks, heatmaps, skeleton statistics and region measurements for a supplied image. Automated tests verify input validation, preprocessing, skeleton topology, texture features, multi-scale coordinate mapping, color masks, all four morphological operations, report generation, history operations, batch behavior and empty results. No precision, recall, F1, mAP or real-world accuracy is reported because this project does not include a labelled evaluation protocol. Synthetic test images are used only to test software behavior; a real photograph must be supplied by the user for field inspection.
 
 ## Conclusion
 
-The repository provides an auditable foundation for road-damage detection, with explicit separation between data preparation, model development, evaluation and user-facing inference. Final conclusions should be based on the completed held-out test evaluation and observed failure cases.
+The completed system is a demonstrable and explainable local screening tool. Its strongest educational value is that every major processing stage can be inspected and its decisions are based on visible image features rather than an undisclosed model.
 
 ## Future scope
 
-Future work may add video inference, temporal tracking, active-learning review, geographic metadata, uncertainty calibration and deployment optimization such as ONNX/TensorRT after baseline accuracy is established.
+Future work may add a human annotation interface, a labelled local validation set, perspective correction, road-region segmentation, temporal tracking and comparison with a separately licensed trained detector.
 
 ## References
 
-1. Maeda et al., “Road Damage Detection and Classification Using Deep Neural Networks with Smartphone Images,” Computer-Aided Civil and Infrastructure Engineering, 2018.
-2. Arya et al., “RDD2022: A Multi-national Image Dataset for Automatic Road Damage Detection,” Geoscience Data Journal, 2022, doi:10.1002/gdj3.260.
-3. Ultralytics, YOLO documentation, https://docs.ultralytics.com/
-4. PyTorch documentation, https://pytorch.org/docs/
+1. OpenCV Documentation, https://docs.opencv.org/
+2. Canny, J. (1986), “A Computational Approach to Edge Detection,” IEEE Transactions on Pattern Analysis and Machine Intelligence.
+3. Zuiderveld, K. (1994), “Contrast Limited Adaptive Histogram Equalization,” Graphics Gems IV.
+4. NumPy Documentation, https://numpy.org/doc/
+5. Streamlit Documentation, https://docs.streamlit.io/
